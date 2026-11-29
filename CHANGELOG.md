@@ -1,5 +1,37 @@
+## 2026-11-28
+
+* recover non-internal profiles (5cf1722f)
+* temperature graph fixups (9bf72b42)
+
+## 2026-11-27
+
+* missing headers, typos (4e63b6a4)
+* mark new profiles as non-internals (d5064f7e)
+
+## 2026-11-26
+
+* typos (da2083a9)
+* h60i rgb pro xt (e9f543f8)
+
+## 2026-11-25
+
+* Merge pull request #602 from trollingmemz-jpg/fix/multi-dimm-openrgb (5d6a8df1)
+* Fix duplicate OpenRGB controller serials for multiple DIMMs (278f52ce)
+
+## 2026-11-23
+
+* Merge pull request #597 from fredericnoel/add-k70lux-fr-layout (160ca931)
+* text macro changes (e90ad40c)
+
+## 2026-11-22
+
+* Fix French K70 LUX layout geometry and update to version 2 (5e255173)
+* Add French AZERTY layout for Corsair K70 LUX (cae24525)
+
 ## 2026-11-21
 
+* sabre v3 pro purevector (aa84b9a5)
+* changelog (7fce4873)
 * fixups (c7d0a593)
 * Merge pull request #595 from ThatsR4d/feat/temperature-sources-api (5638a7e7)
 

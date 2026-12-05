@@ -8,6 +8,7 @@ import (
 	"OpenLinkHub/src/applications"
 	"OpenLinkHub/src/appmonitor"
 	"OpenLinkHub/src/audio"
+	"OpenLinkHub/src/battery"
 	"OpenLinkHub/src/config"
 	"OpenLinkHub/src/dashboard"
 	"OpenLinkHub/src/devices"
@@ -53,6 +54,7 @@ func Start() {
 	macro.Init()        // Macro
 	motherboards.Init() // Motherboards
 	devices.Init()      // Devices
+	battery.Init()      // Desktop battery
 	monitor.Init()      // Monitor
 	language.Init()     // Language
 	scheduler.Init()    // Scheduler
@@ -61,6 +63,7 @@ func Start() {
 
 // Stop will stop device control
 func Stop() {
+	battery.Stop()      // Desktop battery
 	appmonitor.Stop()   // App Monitor
 	devices.Stop()      // Devices
 	inputmanager.Stop() // Cleanup virtual devices

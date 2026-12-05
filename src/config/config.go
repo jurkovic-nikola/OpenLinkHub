@@ -47,6 +47,7 @@ type Configuration struct {
 	MotherboardBiosOnExit     bool     `json:"motherboardBiosOnExit"`
 	MemoryRegisterOverride    []byte   `json:"memoryRegisterOverride"`
 	AppMonitor                bool     `json:"appMonitor"`
+	EnableBatteryIntegration  bool     `json:"enableBatteryIntegration"`
 }
 
 var (
@@ -74,6 +75,7 @@ var (
 		"motherboardBiosOnExit":     false,
 		"memoryRegisterOverride":    make([]byte, 0),
 		"appMonitor":                false,
+		"enableBatteryIntegration":  false,
 	}
 	systemService = true
 )
@@ -170,6 +172,7 @@ func upgradeFile(cfg string) {
 			MotherboardBiosOnExit:     false,
 			MemoryRegisterOverride:    make([]byte, 0),
 			AppMonitor:                false,
+			EnableBatteryIntegration:  false,
 		}
 		saveConfigSettings(value)
 	} else {

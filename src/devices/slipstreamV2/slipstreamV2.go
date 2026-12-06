@@ -350,7 +350,7 @@ func (d *Device) Stop() {
 	logger.Log(logger.Fields{"serial": d.Serial, "product": d.Product}).Info("Device stopped")
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }

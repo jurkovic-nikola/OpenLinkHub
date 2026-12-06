@@ -167,7 +167,7 @@ func (d *Device) StopDirty() uint8 {
 	return 2
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }

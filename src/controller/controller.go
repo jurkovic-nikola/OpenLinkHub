@@ -29,6 +29,7 @@ import (
 	"OpenLinkHub/src/stats"
 	"OpenLinkHub/src/systeminfo"
 	"OpenLinkHub/src/temperatures"
+	"OpenLinkHub/src/uhwmon"
 	"OpenLinkHub/src/version"
 )
 
@@ -58,12 +59,14 @@ func Start() {
 	monitor.Init()      // Monitor
 	language.Init()     // Language
 	scheduler.Init()    // Scheduler
+	uhwmon.Init()       // HWMON integration
 	server.Init()       // REST & WebUI
 }
 
 // Stop will stop device control
 func Stop() {
 	battery.Stop()      // Desktop battery
+	uhwmon.Stop()       // HWMON integration
 	appmonitor.Stop()   // App Monitor
 	devices.Stop()      // Devices
 	inputmanager.Stop() // Cleanup virtual devices

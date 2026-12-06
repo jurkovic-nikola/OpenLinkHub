@@ -165,7 +165,7 @@ func (d *Device) AddPairedDevice(productId uint16, device any, dev *common.Devic
 	d.DeviceList[dev.Serial] = dev
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }

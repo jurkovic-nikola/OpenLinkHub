@@ -30,7 +30,7 @@ const (
 )
 
 // exclude list of device that are not supported via USB mode
-var exclude = []uint16{10752, 2666, 2710, 2659}
+var exclude = []uint16{10779, 10752, 2666, 2710, 2659}
 
 // virtuosoXTFamily maps the wired-USB PID to its wireless-dongle PID.
 // PID 2658 (0x0a62) = VIRTUOSO XT wired USB cable  → PipeWire "USB Gaming Headset"

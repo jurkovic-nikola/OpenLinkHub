@@ -3352,7 +3352,9 @@ func (d *Device) updateDeviceSpeed() {
 							if temp == 0 {
 								temp = temperatures.GetAMDGpuTemperature()
 								if temp == 0 {
-									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial}).Warn("Unable to get GPU sensor temperature. Going to fallback to CPU")
+									if d.Debug {
+										logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial}).Warn("Unable to get GPU sensor temperature. Going to fallback to CPU")
+									}
 									temp = temperatures.GetCpuTemperature()
 									if temp == 0 {
 										temp = 70
@@ -3364,21 +3366,27 @@ func (d *Device) updateDeviceSpeed() {
 						{
 							temp = temperatures.GetCpuTemperature()
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial}).Warn("Unable to get CPU sensor temperature.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial}).Warn("Unable to get CPU sensor temperature.")
+								}
 							}
 						}
 					case temperatures.SensorTypeLiquidTemperature:
 						{
 							temp = d.getLiquidTemperature()
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial}).Warn("Unable to get liquid temperature.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial}).Warn("Unable to get liquid temperature.")
+								}
 							}
 						}
 					case temperatures.SensorTypeStorage:
 						{
 							temp = temperatures.GetStorageTemperature(profiles.Device)
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "hwmonDeviceId": profiles.Device}).Warn("Unable to get storage temperature.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "hwmonDeviceId": profiles.Device}).Warn("Unable to get storage temperature.")
+								}
 							}
 						}
 					case temperatures.SensorTypeTemperatureProbe:
@@ -3392,7 +3400,9 @@ func (d *Device) updateDeviceSpeed() {
 							}
 
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "channelId": profiles.ChannelId}).Warn("Unable to get probe temperature.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "channelId": profiles.ChannelId}).Warn("Unable to get probe temperature.")
+								}
 							}
 						}
 					case temperatures.SensorTypeCpuGpu:
@@ -3404,48 +3414,62 @@ func (d *Device) updateDeviceSpeed() {
 							}
 
 							if gpuTemp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "channelId": profiles.ChannelId, "cpu": cpuTemp, "gpu": gpuTemp}).Warn("Unable to get GPU temperature. Setting to 50")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "channelId": profiles.ChannelId, "cpu": cpuTemp, "gpu": gpuTemp}).Warn("Unable to get GPU temperature. Setting to 50")
+								}
 								gpuTemp = 50
 							}
 
 							temp = float32(math.Max(float64(cpuTemp), float64(gpuTemp)))
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "channelId": profiles.ChannelId, "cpu": cpuTemp, "gpu": gpuTemp}).Warn("Unable to get maximum temperature value out of 2 numbers.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "channelId": profiles.ChannelId, "cpu": cpuTemp, "gpu": gpuTemp}).Warn("Unable to get maximum temperature value out of 2 numbers.")
+								}
 							}
 						}
 					case temperatures.SensorTypeExternalHwMon:
 						{
 							temp = temperatures.GetHwMonTemperature(profiles.Device)
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "hwmonDeviceId": profiles.Device}).Warn("Unable to get hwmon temperature.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "hwmonDeviceId": profiles.Device}).Warn("Unable to get hwmon temperature.")
+								}
 							}
 						}
 					case temperatures.SensorTypeExternalExecutable:
 						{
 							temp = temperatures.GetExternalBinaryTemperature(profiles.Device)
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "binary": profiles.Device}).Warn("Unable to get temperature from binary.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "binary": profiles.Device}).Warn("Unable to get temperature from binary.")
+								}
 							}
 						}
 					case temperatures.SensorTypeMultiGPU:
 						{
 							temp = temperatures.GetGpuTemperatureIndex(int(profiles.GPUIndex))
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "hwmonDeviceId": profiles.Device}).Warn("Unable to get hwmon temperature.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "hwmonDeviceId": profiles.Device}).Warn("Unable to get hwmon temperature.")
+								}
 							}
 						}
 					case temperatures.SensorTypeGlobalTemperature:
 						{
 							temp = stats.GetDeviceTemperature(profiles.Device, profiles.ChannelId)
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "hwmonDeviceId": profiles.Device}).Warn("Unable to get hwmon temperature.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial, "hwmonDeviceId": profiles.Device}).Warn("Unable to get hwmon temperature.")
+								}
 							}
 						}
 					case temperatures.SensorTypePSU:
 						{
 							temp = d.getPSUTemperature()
 							if temp == 0 {
-								logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial}).Warn("Unable to get PSU temperature.")
+								if d.Debug {
+									logger.Log(logger.Fields{"temperature": temp, "serial": d.Serial}).Warn("Unable to get PSU temperature.")
+								}
 							}
 						}
 					case temperatures.SensorTypeMultiGPUs:
@@ -3455,12 +3479,14 @@ func (d *Device) updateDeviceSpeed() {
 							for _, index := range config.GetConfig().NvidiaGpuIndex {
 								gpuTemp := temperatures.GetNVIDIAGpuTemperature(index)
 								if gpuTemp == 0 {
-									logger.Log(logger.Fields{
-										"temperature": gpuTemp,
-										"serial":      d.Serial,
-										"channelId":   profiles.ChannelId,
-										"gpuIndex":    index,
-									}).Warn("Unable to get GPU temperature. Setting to 50")
+									if d.Debug {
+										logger.Log(logger.Fields{
+											"temperature": gpuTemp,
+											"serial":      d.Serial,
+											"channelId":   profiles.ChannelId,
+											"gpuIndex":    index,
+										}).Warn("Unable to get GPU temperature. Setting to 50")
+									}
 									gpuTemp = 50
 								}
 
@@ -3762,7 +3788,16 @@ func (d *Device) getDeviceData() {
 		if value.Rpm > 0 || value.Temperature > 0 {
 			rpmString := fmt.Sprintf("%v RPM", value.Rpm)
 			temperatureString := dashboard.GetDashboard().TemperatureToString(value.Temperature)
-			stats.UpdateDeviceStats(d.Serial, value.Name, temperatureString, rpmString, value.Label, key, value.Temperature)
+			stats.UpdateDeviceStats(
+				d.Serial,
+				value.Name,
+				temperatureString,
+				rpmString,
+				value.Label,
+				key,
+				value.Temperature,
+				int(value.Rpm),
+			)
 		}
 	}
 	d.protectLiquidCooler()
@@ -5302,7 +5337,7 @@ func (d *Device) updateAdapterLedsAmount(adapterIndex int, newValue byte) bool {
 	return true
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }

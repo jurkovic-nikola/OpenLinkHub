@@ -22,7 +22,7 @@ Gerencie iluminação RGB, velocidades de ventiladores, métricas do sistema, be
 - [Integração OpenRGB](openrgb/README.md)
 - [XENEON EDGE KDE](docs/xeneon-edge-kde.md)
 - [Integração de bateria](docs/battery-uhid.md)
-
+- [Integração com uhwmon](docs/uhwmon.md)
 ![Interface Web](https://github.com/jurkovic-nikola/OpenLinkHub/blob/main/static/img/ui.png?raw=true)
 
 ## Informações

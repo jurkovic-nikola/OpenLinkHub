@@ -539,7 +539,7 @@ func (d *Device) setKeyAmount() {
 	d.KeyAmount = index
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }

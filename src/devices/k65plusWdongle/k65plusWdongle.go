@@ -143,6 +143,7 @@ func (d *Device) addDevices() {
 					Firmware:    dev.Firmware,
 					Image:       "icon-keyboard.svg",
 					Instance:    dev,
+					ProductId:   value.ProductId,
 				}
 				d.SharedDevices(object)
 				d.AddPairedDevice(value.ProductId, dev, object)
@@ -165,6 +166,7 @@ func (d *Device) addDevices() {
 					Firmware:    dev.Firmware,
 					Image:       "icon-keyboard.svg",
 					Instance:    dev,
+					ProductId:   value.ProductId,
 				}
 				d.SharedDevices(object)
 				d.AddPairedDevice(value.ProductId, dev, object)
@@ -187,6 +189,7 @@ func (d *Device) addDevices() {
 					Firmware:    dev.Firmware,
 					Image:       "icon-keyboard.svg",
 					Instance:    dev,
+					ProductId:   value.ProductId,
 				}
 				d.SharedDevices(object)
 				d.AddPairedDevice(value.ProductId, dev, object)
@@ -256,7 +259,7 @@ func (d *Device) Stop() {
 	logger.Log(logger.Fields{"serial": d.Serial, "product": d.Product}).Info("Device stopped")
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }
@@ -411,9 +414,13 @@ func (d *Device) read(endpoint []byte) []byte {
 // initAvailableDevices will run on initial start
 func (d *Device) initAvailableDevices() {
 	for _, value := range d.Devices {
-		_, err := d.transferToDevice(value.Endpoint, cmdHeartbeat, nil, "initAvailableDevices")
+		val, err := d.transferToDevice(value.Endpoint, cmdHeartbeat, nil, "initAvailableDevices")
 		if err != nil {
 			logger.Log(logger.Fields{"error": err, "endpoint": value.Endpoint, "productId": value.ProductId}).Warn("Unable to read endpoint. Device is probably offline")
+			continue
+		}
+
+		if val[1] == 0x12 && val[2] == 0x06 {
 			continue
 		}
 		d.setDeviceOnlineByProductId(value.ProductId)
@@ -448,6 +455,7 @@ func (d *Device) setDevicesOffline() {
 		if device, found := pairedDevice.(*k65plusW.Device); found {
 			if device.Connected {
 				device.SetConnected(false)
+				stats.UpdateDeviceConnectionStatus(device.Serial, false)
 			}
 		}
 	}
@@ -463,6 +471,7 @@ func (d *Device) setDeviceTypeOffline(deviceType int) {
 				if device, found := pairedDevice.(*k65plusW.Device); found {
 					if device.Connected {
 						device.SetConnected(false)
+						stats.UpdateDeviceConnectionStatus(device.Serial, false)
 					}
 				}
 			}
@@ -574,6 +583,17 @@ func (d *Device) getListenerData() []byte {
 	return data
 }
 
+// setDeviceChargeStatus will set device charge status
+func (d *Device) setDeviceChargeStatus(mode, status byte) {
+	if mode == 1 {
+		for _, val := range d.DeviceList {
+			if _, ok := d.PairedDevices[val.ProductId]; ok {
+				stats.UpdateBatteryChargeStatus(val.Serial, status)
+			}
+		}
+	}
+}
+
 // backendListener will listen for events from the device
 func (d *Device) backendListener() {
 	go func() {
@@ -615,6 +635,12 @@ func (d *Device) backendListener() {
 				if len(data) == 0 || data == nil {
 					time.Sleep(5 * time.Millisecond)
 					continue
+				}
+
+				if data[2] == 0x10 {
+					chargeStatus := data[4]
+					chargeMode := data[0]
+					d.setDeviceChargeStatus(chargeMode, chargeStatus)
 				}
 
 				// Battery

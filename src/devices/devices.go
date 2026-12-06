@@ -28,6 +28,7 @@ import (
 	"OpenLinkHub/src/devices/harpoonWU"
 	"OpenLinkHub/src/devices/harpoonrgbpro"
 	"OpenLinkHub/src/devices/headsetdongle"
+	"OpenLinkHub/src/devices/hs80maxV2dongle"
 	"OpenLinkHub/src/devices/hs80maxdongle"
 	"OpenLinkHub/src/devices/hs80rgb"
 	"OpenLinkHub/src/devices/hs80rgbWU"
@@ -920,6 +921,7 @@ var deviceRegisterMap = map[uint16]Product{
 	2711:  {4, 0, "HS80 MAX WIRELESS", nil, hs80maxdongle.Init},            // HS80 MAX WIRELESS
 	10767: {4, 0, "HS80 MAX WIRELESS", nil, hs80maxdongle.Init},            // HS80 MAX WIRELESS
 	10764: {3, 0, "HS80 MAX WIRELESS", nil, hs80maxdongle.Init},            // HS80 MAX WIRELESS for XBOX Gaming Receiver
+	10778: {3, 0, "HS80 MAX V2 WIRELESS", nil, hs80maxV2dongle.Init},       // HS80 v2 MAX WIRELESS Gaming Receiver
 	6993:  {1, 0, "DARK CORE RGB SE", nil, darkcorergbsesongle.Init},       // DARK CORE RGB SE Wireless USB Receiver
 	2660:  {3, 0, "HEADSET DONGLE", nil, headsetdongle.Init},               // Headset dongle
 	2667:  {3, 0, "HEADSET DONGLE", nil, headsetdongle.Init},               // Headset dongle

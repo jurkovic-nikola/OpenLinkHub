@@ -531,7 +531,7 @@ func (d *Device) GetDeviceLedData() interface{} {
 	}
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }

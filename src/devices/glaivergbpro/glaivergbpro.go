@@ -1062,7 +1062,7 @@ func (d *Device) SaveMouseZoneColorsSniper(dpi rgb.Color, zoneColors map[int]rgb
 	return 0
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }

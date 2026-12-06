@@ -6,6 +6,7 @@ package stats
 
 import (
 	"sync"
+	"time"
 )
 
 type Device struct {
@@ -14,6 +15,8 @@ type Device struct {
 	Temperature       float32
 	Speed             string
 	Label             string
+	RPM               int
+	UpdatedAt         time.Time
 }
 
 type BatteryStats struct {
@@ -101,31 +104,24 @@ func UpdateDeviceConnectionStatus(serial string, connected bool) {
 }
 
 // UpdateDeviceStats will update device stats
-func UpdateDeviceStats(serial, name, temp, speed, label string, channelId int, temperature float32) {
+func UpdateDeviceStats(serial, name, temp, speed, label string, channelId int, temperature float32, rpm int) {
 	statsMutex.Lock()
 	defer statsMutex.Unlock()
 
-	if data, ok := stats[serial]; ok {
-		data.Devices[channelId] = Device{
-			Label:             label,
-			Device:            name,
-			TemperatureString: temp,
-			Temperature:       temperature,
-			Speed:             speed,
-		}
-		stats[serial] = data
-	} else {
+	if _, ok := stats[serial]; !ok {
 		stats[serial] = DeviceList{
-			Devices: map[int]Device{
-				channelId: {
-					Label:             label,
-					Device:            name,
-					TemperatureString: temp,
-					Temperature:       temperature,
-					Speed:             speed,
-				},
-			},
+			Devices: make(map[int]Device),
 		}
+	}
+
+	stats[serial].Devices[channelId] = Device{
+		Label:             label,
+		Device:            name,
+		TemperatureString: temp,
+		Temperature:       temperature,
+		Speed:             speed,
+		RPM:               rpm,
+		UpdatedAt:         time.Now(),
 	}
 }
 

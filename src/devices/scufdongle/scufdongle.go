@@ -9,6 +9,7 @@ import (
 	"OpenLinkHub/src/config"
 	"OpenLinkHub/src/devices/scufenvisionproW"
 	"OpenLinkHub/src/logger"
+	"OpenLinkHub/src/stats"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -129,6 +130,7 @@ func (d *Device) addDevices() {
 					Firmware:    dev.Firmware,
 					Image:       "icon-controller.svg",
 					Instance:    dev,
+					ProductId:   value.ProductId,
 				}
 				d.SharedDevices(object)
 				d.AddPairedDevice(value.ProductId, dev, object)
@@ -204,6 +206,7 @@ func (d *Device) StopDirty() uint8 {
 		if dev, found := value.(*scufenvisionproW.Device); found {
 			if dev.Connected {
 				dev.StopDirty()
+				stats.UpdateDeviceConnectionStatus(dev.Serial, false)
 			}
 		}
 	}
@@ -212,7 +215,7 @@ func (d *Device) StopDirty() uint8 {
 	return 2
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }
@@ -352,12 +355,13 @@ func (d *Device) setDevicesOffline() {
 		if device, found := pairedDevice.(*scufenvisionproW.Device); found {
 			if device.Connected {
 				device.SetConnected(false)
+				stats.UpdateDeviceConnectionStatus(device.Serial, false)
 			}
 		}
 	}
 }
 
-// setDeviceOffline will set device offline
+// setDeviceOnline will set device online
 func (d *Device) setDeviceOnline() {
 	time.Sleep(time.Duration(connectDelay) * time.Millisecond)
 	for _, pairedDevice := range d.PairedDevices {
@@ -429,6 +433,17 @@ func (d *Device) getListenerData() []byte {
 	return data
 }
 
+// setDeviceChargeStatus will set device charge status
+func (d *Device) setDeviceChargeStatus(mode, status byte) {
+	if mode == 3 {
+		for _, val := range d.DeviceList {
+			if _, ok := d.PairedDevices[val.ProductId]; ok {
+				stats.UpdateBatteryChargeStatus(val.Serial, status)
+			}
+		}
+	}
+}
+
 // backendListener will listen for events from the device
 func (d *Device) backendListener() {
 	go func() {
@@ -455,6 +470,17 @@ func (d *Device) backendListener() {
 				if len(data) == 0 || data == nil {
 					time.Sleep(5 * time.Millisecond)
 					continue
+				}
+
+				if data[2] == 0x01 && data[3] == 0x36 {
+					value := data[5]
+					d.setDeviceStatus(value)
+				}
+
+				if data[3] == 0x10 {
+					chargeStatus := data[5]
+					chargeMode := data[0]
+					d.setDeviceChargeStatus(chargeMode, chargeStatus)
 				}
 
 				if data[0] == 0x03 && data[2] == 0x01 && data[3] == 0x0f {

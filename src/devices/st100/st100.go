@@ -428,7 +428,7 @@ func (d *Device) GetDeviceTemplate() string {
 	return d.Template
 }
 
-// getManufacturer will return device manufacturer
+// getDebugMode will set debug mode
 func (d *Device) getDebugMode() {
 	d.Debug = config.GetConfig().Debug
 }
@@ -1271,7 +1271,7 @@ func (d *Device) setDeviceColor() {
 		logger.Log(logger.Fields{}).Info("Exiting setDeviceColor() due to RGB being set to Off")
 		return
 	}
-	
+
 	if d.DeviceProfile.RGBProfile == "stand" {
 		var buf = make([]byte, colorPacketLength)
 		for _, rows := range d.DeviceProfile.Stand.Row {

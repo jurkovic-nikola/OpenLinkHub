@@ -140,6 +140,7 @@ const (
 	ProductTypeVanguard96W          = 143
 	ProductTypeClipperProMini60     = 144
 	ProductTypeK60RgbProLp          = 145
+	ProductTypeK70Rgb               = 146
 	ProductTypeKatarPro             = 201
 	ProductTypeIronClawRgb          = 202
 	ProductTypeIronClawRgbW         = 203

@@ -330,9 +330,12 @@ func (d *Device) Connect() {
 		d.setupKeyAssignment()       // Setup key assignments
 		d.setSleepTimer()            // Sleep timer
 		d.setEcoMode()               // Eco mode Off
-		d.setAnalogDevice()          // Analog device
-		d.analogDataListener()       // Analog listener
-		d.updateStats()              // Stats
+		if d.analogListener == nil {
+			// Connect runs again on every controller wake-up, open the analog device only once
+			d.setAnalogDevice()    // Analog device
+			d.analogDataListener() // Analog listener
+		}
+		d.updateStats() // Stats
 	}
 }
 
@@ -949,7 +952,8 @@ func (d *Device) setupAnalogDevices() {
 // setAnalogDevice will open analog device
 func (d *Device) setAnalogDevice() {
 	enum := hid.EnumFunc(func(info *hid.DeviceInfo) error {
-		if info.InterfaceNbr == 3 {
+		// Interface 3 is listed once per usage page; open it only once and keep it until the dongle is removed
+		if info.InterfaceNbr == 3 && d.analogListener == nil {
 			listener, err := hid.OpenPath(info.Path)
 			if err != nil {
 				return err

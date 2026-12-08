@@ -56,7 +56,7 @@ systemctl --user restart OpenLinkHub.service
 ### Verify sensors
 
 ```bash
-sensors 'openlinkhub_*'
+sensors | awk '/^openlinkhub_/{show=1} show; /^$/{show=0}'
 ```
 
 Device sensors should now be available in `lm-sensors` and KDE System Monitor.

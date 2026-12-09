@@ -204,10 +204,8 @@ func (d *Device) StopDirty() uint8 {
 
 	for _, value := range d.PairedDevices {
 		if dev, found := value.(*scufenvisionproV2W.Device); found {
-			if dev.Connected {
-				dev.StopDirty()
-				stats.UpdateDeviceConnectionStatus(dev.Serial, false)
-			}
+			dev.StopDirty()
+			stats.UpdateDeviceConnectionStatus(dev.Serial, false)
 		}
 	}
 

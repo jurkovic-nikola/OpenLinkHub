@@ -175,7 +175,9 @@ xdg-open http://127.0.0.1:27003
   "enableGamepad": true,
   "enableMotherboard": false,
   "motherboardBiosOnExit": false,
-  "appMonitor": false
+  "appMonitor": false,
+  "enableBatteryIntegration": false,
+  "enableHwmon": false
 }
 ```
 - listenPort: HTTP server port.
@@ -212,6 +214,8 @@ xdg-open http://127.0.0.1:27003
 - enableMotherboard: Enable control of motherboard PWM headers.
 - motherboardBiosOnExit: Switch PWM headers to BIOS mode when program exits.
 - appMonitor: Enable or disable Application Integration.
+- enableBatteryIntegration: Enable or disable battery monitor via uhid and UPower
+- enableHwmon: Enable or disable `uhwmon` integration. 
 
 ### 7. Progressive Web App (PWA) UI
 The web UI supports installation as a progressive web app (PWA). With a supported browser, this allows the UI to appear as a standalone application.

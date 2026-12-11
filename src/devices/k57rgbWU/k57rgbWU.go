@@ -5,6 +5,7 @@ package k57rgbWU
 // License: GPL-3.0 or later
 
 import (
+	"OpenLinkHub/src/cluster"
 	"OpenLinkHub/src/common"
 	"OpenLinkHub/src/config"
 	"OpenLinkHub/src/dispatcher"
@@ -39,6 +40,7 @@ type KeyPos struct {
 
 // DeviceProfile struct contains all device profile
 type DeviceProfile struct {
+	RGBCluster           bool
 	OpenRGBIntegration   bool
 	Active               bool
 	Path                 string
@@ -261,6 +263,7 @@ func Init(vendorId, productId uint16, _, path string) *common.Device {
 	d.backendListener()        // Control listener
 	d.startQueueWorker()       // Queue
 	d.setupOpenRGBController() // OpenRGB Controller
+	d.setupClusterController() // RGB Cluster
 	d.createDevice()           // Device register
 	d.updateStats()            // Stats
 	logger.Log(logger.Fields{"serial": d.Serial, "product": d.Product}).Info("Device successfully initialized")
@@ -313,6 +316,7 @@ func (d *Device) Stop() {
 		<-d.queueDone
 	}
 	openrgb.RemoveDeviceControllerBySerial(d.Serial)
+	cluster.Get().RemoveDeviceControllerBySerial(d.Serial)
 	logger.Log(logger.Fields{"serial": d.Serial, "product": d.Product}).Info("Stopping device...")
 	if d.activeRgb != nil {
 		d.activeRgb.Stop()
@@ -348,6 +352,7 @@ func (d *Device) StopDirty() uint8 {
 		<-d.queueDone
 	}
 	openrgb.RemoveDeviceControllerBySerial(d.Serial)
+	cluster.Get().RemoveDeviceControllerBySerial(d.Serial)
 	logger.Log(logger.Fields{"serial": d.Serial, "product": d.Product}).Info("Stopping device (dirty)...")
 	if d.activeRgb != nil {
 		d.activeRgb.Stop()
@@ -555,7 +560,7 @@ func (d *Device) setupPerformance() {
 	d.deviceLock.Unlock()
 	d.setupKeyAssignment()
 
-	if d.isRgbStatic() && !d.DeviceProfile.OpenRGBIntegration {
+	if d.isRgbStatic() && !d.DeviceProfile.OpenRGBIntegration && !d.DeviceProfile.RGBCluster {
 		if d.activeRgb != nil {
 			d.activeRgb.Exit <- true
 			d.activeRgb = nil
@@ -714,6 +719,7 @@ func (d *Device) saveDeviceProfile() {
 		deviceProfile.DisableWinKey = d.DeviceProfile.DisableWinKey
 		deviceProfile.Performance = d.DeviceProfile.Performance
 		deviceProfile.OpenRGBIntegration = d.DeviceProfile.OpenRGBIntegration
+		deviceProfile.RGBCluster = d.DeviceProfile.RGBCluster
 		deviceProfile.SleepMode = d.DeviceProfile.SleepMode
 
 		if len(d.DeviceProfile.Path) < 1 {
@@ -978,6 +984,7 @@ func (d *Device) UpdatePollingRate(pullingRate int) uint8 {
 		d.Exit = true
 		d.stopQueueWorker()
 		openrgb.RemoveDeviceControllerBySerial(d.Serial)
+		cluster.Get().RemoveDeviceControllerBySerial(d.Serial)
 		if d.activeRgb != nil {
 			d.activeRgb.Exit <- true
 			d.activeRgb = nil
@@ -1115,6 +1122,13 @@ func (d *Device) UpdateRgbProfileData(profileName string, profile rgb.Profile) u
 
 // UpdateRgbProfile will update device RGB profile
 func (d *Device) UpdateRgbProfile(_ int, profile string) uint8 {
+	if d.DeviceProfile == nil {
+		return 0
+	}
+	if d.DeviceProfile.RGBCluster {
+		return 5
+	}
+
 	if d.GetRgbProfile(profile) == nil {
 		logger.Log(logger.Fields{"serial": d.Serial, "profile": profile}).Warn("Non-existing RGB profile")
 		return 0
@@ -1133,10 +1147,82 @@ func (d *Device) UpdateRgbProfile(_ int, profile string) uint8 {
 
 }
 
+// setupClusterController will register the device with RGB Cluster.
+func (d *Device) setupClusterController() {
+	if d.DeviceProfile == nil || !d.DeviceProfile.RGBCluster {
+		return
+	}
+	controller := &common.ClusterController{
+		Product:      d.Product,
+		Serial:       d.Serial,
+		LedChannels:  uint32(colorOffset),
+		WriteColorEx: d.writeColorCluster,
+	}
+	cluster.Get().AddDeviceController(controller)
+}
+
+// ProcessSetRgbCluster will update RGB Cluster integration status.
+func (d *Device) ProcessSetRgbCluster(enabled bool) uint8 {
+	if d.DeviceProfile == nil {
+		return 0
+	}
+	if enabled && d.DeviceProfile.OpenRGBIntegration {
+		return 2
+	}
+	d.DeviceProfile.RGBCluster = enabled
+	d.saveDeviceProfile()
+	if d.activeRgb != nil {
+		d.activeRgb.Exit <- true
+		d.activeRgb = nil
+	}
+	d.clearQueue()
+	if enabled {
+		d.setupClusterController()
+	} else {
+		cluster.Get().RemoveDeviceControllerBySerial(d.Serial)
+	}
+	d.setDeviceColor()
+	return 1
+}
+
+// writeColorCluster will convert RGB Cluster colors to the K57 planar buffer.
+func (d *Device) writeColorCluster(data []byte, _ int) {
+	d.deviceLock.Lock()
+	defer d.deviceLock.Unlock()
+	if d.Exit || d.DeviceProfile == nil || !d.DeviceProfile.RGBCluster || len(data) != colorPacketLength {
+		return
+	}
+	keyboard := d.getCurrentKeyboard()
+	if keyboard == nil {
+		return
+	}
+	buf := make([]byte, colorPacketLength)
+	for _, row := range keyboard.Row {
+		for _, key := range row.Keys {
+			if key.NoColor {
+				continue
+			}
+			for _, offset := range key.PacketIndex {
+				if offset < 0 || offset >= colorOffset {
+					continue
+				}
+				buf[offset] = data[offset*3]
+				buf[offset+colorOffset] = data[offset*3+1]
+				buf[offset+2*colorOffset] = data[offset*3+2]
+			}
+		}
+	}
+	d.writeColorBuffer(buf)
+}
+
 // ProcessSetOpenRgbIntegration will update OpenRGB integration status
 func (d *Device) ProcessSetOpenRgbIntegration(enabled bool) uint8 {
 	if d.DeviceProfile == nil {
 		return 0
+	}
+
+	if enabled && d.DeviceProfile.RGBCluster {
+		return 2
 	}
 
 	if d.activeRgb != nil {
@@ -1234,6 +1320,8 @@ func (d *Device) ChangeDeviceProfile(profileName string) uint8 {
 		d.DeviceProfile = newProfile
 		d.saveDeviceProfile()
 		d.refreshOpenRGBController()
+		cluster.Get().RemoveDeviceControllerBySerial(d.Serial)
+		d.setupClusterController()
 		d.setDeviceColor()
 		d.setupPerformance()
 		return 1
@@ -1701,6 +1789,12 @@ func (d *Device) setDeviceColor() {
 		return
 	}
 
+	// RGB Cluster
+	if d.DeviceProfile.RGBCluster {
+		logger.Log(logger.Fields{}).Info("Exiting setDeviceColor() due to RGB Cluster")
+		return
+	}
+
 	// OpenRGB
 	if d.DeviceProfile.OpenRGBIntegration {
 		var buf = make([]byte, colorPacketLength)
@@ -1978,7 +2072,7 @@ func (d *Device) setDeviceColor() {
 
 // writeColorEx will write data to the device from OpenRGB client
 func (d *Device) writeColorEx(data []byte, offsets []int) {
-	if d.Exit || d.DeviceProfile == nil || !d.DeviceProfile.OpenRGBIntegration {
+	if d.Exit || d.DeviceProfile == nil || !d.DeviceProfile.OpenRGBIntegration || d.DeviceProfile.RGBCluster {
 		return
 	}
 
@@ -2042,7 +2136,7 @@ func (d *Device) startQueueWorker() {
 				return
 			default:
 			}
-			if d.Exit || d.DeviceProfile == nil || !d.DeviceProfile.OpenRGBIntegration {
+			if d.Exit || d.DeviceProfile == nil || !d.DeviceProfile.OpenRGBIntegration || d.DeviceProfile.RGBCluster {
 				d.deviceLock.Unlock()
 				continue
 			}

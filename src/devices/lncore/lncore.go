@@ -251,6 +251,7 @@ func (d *Device) createDevice() {
 		Firmware:    d.Firmware,
 		Image:       "icon-device.svg",
 		Instance:    d,
+		GetDevice:   d,
 	}
 }
 
@@ -703,7 +704,7 @@ func (d *Device) getDevices() int {
 							logger.Log(logger.Fields{"serial": d.Serial, "profile": rp}).Warn("Tried to apply non-existing rgb profile")
 						}
 					} else {
-						logger.Log(logger.Fields{"serial": d.Serial, "profile": rp}).Warn("Tried to apply rgb profile to the non-existing channel")
+						logger.Log(logger.Fields{"serial": d.Serial, "channelId": z}).Warn("No RGB profile set for channel")
 					}
 
 					// Device label
@@ -918,6 +919,41 @@ func (d *Device) UpdateRgbProfile(channelId int, profile string) uint8 {
 		} else {
 			return 0
 		}
+	}
+
+	d.ResetRgb()
+	return 1
+}
+
+// UpdateRgbProfileBulk will update RGB profile on selected channels
+func (d *Device) UpdateRgbProfileBulk(channelIds []int, profile string) uint8 {
+	if d.DeviceProfile == nil || len(channelIds) == 0 {
+		return 0
+	}
+
+	if d.DeviceProfile.RGBCluster {
+		return 5
+	}
+
+	if d.GetRgbProfile(profile) == nil {
+		logger.Log(logger.Fields{"serial": d.Serial, "profile": profile}).Warn("Non-existing RGB profile")
+		return 0
+	}
+
+	if profile == "liquid-temperature" {
+		logger.Log(logger.Fields{"serial": d.Serial, "profile": profile}).Warn("Unable to apply liquid-temperature profile without a pump of AIO")
+		return 2
+	}
+
+	for _, channelId := range channelIds {
+		if _, ok := d.Devices[channelId]; !ok {
+			return 0
+		}
+	}
+
+	for _, channelId := range channelIds {
+		d.DeviceProfile.RGBProfiles[channelId] = profile // Set profile
+		d.Devices[channelId].RGB = profile
 	}
 
 	d.ResetRgb()

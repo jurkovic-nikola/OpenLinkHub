@@ -6086,6 +6086,7 @@ func (d *Device) transfer(endpoint, buffer []byte, psu bool, v2 byte) ([]byte, e
 		}
 		if _, err := d.dev.Write(bufferW); err != nil {
 			logger.Log(logger.Fields{"error": err, "serial": d.Serial}).Error("Unable to write to a device")
+			return bufferR, err
 		}
 	} else {
 		bufferW := make([]byte, bufferSizeWrite)
@@ -6106,10 +6107,12 @@ func (d *Device) transfer(endpoint, buffer []byte, psu bool, v2 byte) ([]byte, e
 
 		if _, err := d.dev.Write(bufferW); err != nil {
 			logger.Log(logger.Fields{"error": err, "serial": d.Serial}).Error("Unable to write to a device")
+			return bufferR, err
 		}
 
-		if _, err := d.dev.Read(bufferR); err != nil {
+		if _, err := d.dev.ReadWithTimeout(bufferR, time.Duration(transferTimeout)*time.Millisecond); err != nil {
 			logger.Log(logger.Fields{"error": err, "serial": d.Serial}).Error("Unable to read data from device")
+			return bufferR, err
 		}
 	}
 	return bufferR, nil

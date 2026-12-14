@@ -1271,6 +1271,17 @@ func (d *Device) sleepMonitor() {
 												continue
 											} else {
 												if inactive >= sleepMode {
+													confirmed := -1
+													confirm, e := d.transfer(value.Endpoint, cmdInactivity, nil, true)
+													if e == nil && len(confirm) >= 5 && confirm[1] == 0x02 {
+														confirmed = int(binary.LittleEndian.Uint16(confirm[3:5]))
+													}
+													if confirmed < sleepMode {
+														if d.Debug {
+															logger.Log(logger.Fields{"productId": value.ProductId, "inactive": inactive, "confirmed": confirmed, "sleepMode": sleepMode}).Warn("Inactivity not confirmed, skipping sleep mode")
+														}
+														continue
+													}
 													d.slipstream.Connected[value.ProductId] = false
 													method.Call(nil)
 												}

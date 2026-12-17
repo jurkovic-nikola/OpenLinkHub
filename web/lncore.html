@@ -157,7 +157,7 @@
                     <div class="row g-4 mb-4 align-items-start">
                         {{ range $device := $devices }}
                         <div class="col-md-2" id="item_{{ $device.ChannelId }}">
-                            <div class="card system-card" data-info="{{ $device.ChannelId }}">
+                            <div class="card system-card device-selectable" data-info="{{ $device.ChannelId }}">
                                 <div class="card-header">
                                     {{ $device.Name }}
                                 </div>

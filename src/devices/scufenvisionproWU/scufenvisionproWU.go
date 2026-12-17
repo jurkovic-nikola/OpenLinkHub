@@ -1509,12 +1509,19 @@ func (d *Device) getBatterLevel() {
 	if d.Exit {
 		return
 	}
+
+	d.deviceLock.Lock()
+	defer d.deviceLock.Unlock()
+
 	batteryLevel, err := d.transfer(cmdBatteryLevel, nil)
 	if err != nil {
 		logger.Log(logger.Fields{"error": err}).Error("Unable to get battery level")
 	}
-	d.BatteryLevel = binary.LittleEndian.Uint16(batteryLevel[4:6]) / 10
-	stats.UpdateBatteryStats(d.Serial, d.Product, d.BatteryLevel, 3)
+
+	if batteryLevel[0] == 0x01 && batteryLevel[2] == 0x02 {
+		d.BatteryLevel = binary.LittleEndian.Uint16(batteryLevel[4:6]) / 10
+		stats.UpdateBatteryStats(d.Serial, d.Product, d.BatteryLevel, 3)
+	}
 }
 
 // getDeviceFirmware will return a device firmware version out as string
@@ -2468,6 +2475,13 @@ func (d *Device) backendListener() {
 					val := binary.LittleEndian.Uint16(data[5:7]) / 10
 					if val > 0 {
 						d.BatteryLevel = val
+						stats.UpdateBatteryStats(d.Serial, d.Product, d.BatteryLevel, 3)
+					}
+				} else if data[0] == 0x01 && data[2] == 0x02 && data[3] == 0x00 {
+					val := binary.LittleEndian.Uint16(data[4:6]) / 10
+					if val > 0 {
+						d.BatteryLevel = val
+						stats.UpdateBatteryStats(d.Serial, d.Product, d.BatteryLevel, 3)
 					}
 				}
 

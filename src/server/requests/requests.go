@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"golang.org/x/crypto/bcrypt"
+	"io"
 	"net/http"
 	"reflect"
 	"unicode"
@@ -3053,14 +3054,23 @@ func ProcessLabelChange(r *http.Request) *Payload {
 
 // ProcessManualChangeSpeed will process POST request from a client for fan/pump speed change
 func ProcessManualChangeSpeed(r *http.Request) *Payload {
-	req := &Payload{}
 	if !config.GetConfig().Manual {
 		return &Payload{Message: language.GetValue("txtManualFlag"), Code: http.StatusMethodNotAllowed, Status: 0}
 	}
+	return processManualChangeSpeedBody(r.Body)
+}
 
-	err := json.NewDecoder(r.Body).Decode(&req)
-	if err != nil {
-		logger.Log(map[string]interface{}{"error": err}).Error("Unable to decode JSON")
+func processManualChangeSpeedBody(body io.Reader) *Payload {
+	var req struct {
+		Payload
+		Value *uint16 `json:"value"`
+	}
+
+	err := json.NewDecoder(body).Decode(&req)
+	if err != nil || req.Value == nil {
+		if err != nil {
+			logger.Log(map[string]interface{}{"error": err}).Error("Unable to decode JSON")
+		}
 		return &Payload{
 			Message: language.GetValue("txtUnableToValidateRequest"),
 			Code:    http.StatusOK,
@@ -3068,8 +3078,9 @@ func ProcessManualChangeSpeed(r *http.Request) *Payload {
 		}
 	}
 
-	if req.Value > 100 {
-		req.Value = 100
+	req.Payload.Value = *req.Value
+	if req.Payload.Value > 100 {
+		req.Payload.Value = 100
 	}
 
 	if len(req.DeviceId) < 1 {
@@ -3092,7 +3103,7 @@ func ProcessManualChangeSpeed(r *http.Request) *Payload {
 		req.DeviceId,
 		"UpdateDeviceSpeed",
 		req.ChannelId,
-		req.Value,
+		req.Payload.Value,
 	)
 
 	if len(results) > 0 {

@@ -1,3 +1,53 @@
+## 2026-12-17
+
+* lncore html update (08da9146)
+* scuf battery (2d9b479c)
+* Merge pull request #614 from do4k/fix/lncore-api-bulk (7455d775)
+
+## 2026-12-16
+
+* Merge pull request #618 from mdmatthias/fix/slipstream-sleep-confirm (4e414695)
+
+## 2026-12-14
+
+* slipstream: confirm inactivity before putting a device to sleep (6a53dd81)
+
+## 2026-12-12
+
+* lncore: expose device object and support bulk RGB updates (a3630931)
+
+## 2026-12-11
+
+* k57 rgb cluster https://github.com/jurkovic-nikola/OpenLinkHub/issues/613 (cad8201d)
+
+## 2026-12-09
+
+* readme update (af98feb3)
+* scuf cpu fixups (5dbfc286)
+* Merge pull request #611 from CerclePython59/fix-scuf-handle-leaks (07326499)
+
+## 2026-12-08
+
+* SCUF Envision Pro (V1 + V2): close leaked hidraw handles (af97e360)
+* k70 rgb https://github.com/jurkovic-nikola/OpenLinkHub/issues/609 (e4b2d251)
+* readme update (36bd5db5)
+
+## 2026-12-06
+
+* initial uhwmon integration (b8e8dca8)
+
+## 2026-12-05
+
+* battery uhid (48053d63)
+
+## 2026-12-02
+
+* macro repeat https://github.com/jurkovic-nikola/OpenLinkHub/issues/606 (039b1df6)
+
+## 2026-11-29
+
+* changelog (84cdcb03)
+
 ## 2026-11-28
 
 * recover non-internal profiles (5cf1722f)

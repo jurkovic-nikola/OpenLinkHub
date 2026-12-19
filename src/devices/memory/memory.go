@@ -340,41 +340,33 @@ func (d *Device) Stop() {
 	logger.Log(logger.Fields{"serial": d.Serial, "product": d.Product}).Info("Device stopped")
 }
 
-// getHwMonTemperatureFile will get hwmon
-func (d *Device) getHwMonTemperatureFile(baseId int, driver string) string {
-	basePath := filepath.Join(basePath, driver)
+// getSpd5118TemperatureFile returns the temperature file of the index-th spd5118 device bound to the bus, sorted by address.
+func getSpd5118TemperatureFile(busNumber int, index int) string {
+	driverPath := filepath.Join(basePath, "spd5118")
 
-	entries, err := os.ReadDir(basePath)
+	entries, err := os.ReadDir(driverPath)
 	if err != nil {
 		return ""
 	}
 
+	var devices []string
+	prefix := fmt.Sprintf("%d-", busNumber)
 	for _, entry := range entries {
-		devicePath := filepath.Join(basePath, entry.Name())
-		namePath := filepath.Join(devicePath, "name")
-
-		data, err := os.ReadFile(namePath)
-		if err != nil {
-			continue
+		if strings.HasPrefix(entry.Name(), prefix) {
+			devices = append(devices, entry.Name())
 		}
+	}
+	sort.Strings(devices)
 
-		name := strings.TrimSpace(string(data))
-		if name != driver {
-			continue
-		}
+	if index < 0 || index >= len(devices) {
+		return ""
+	}
 
-		if !strings.Contains(entry.Name(), strconv.Itoa(baseId)) {
-			continue
-		}
-
-		hwmonRoot := filepath.Join(devicePath, "hwmon")
-		hwmonFolders, _ := filepath.Glob(filepath.Join(hwmonRoot, "hwmon*"))
-
-		for _, hwmonFolder := range hwmonFolders {
-			temps, _ := filepath.Glob(filepath.Join(hwmonFolder, "temp*_input"))
-			if len(temps) > 0 {
-				return temps[0]
-			}
+	hwmonFolders, _ := filepath.Glob(filepath.Join(driverPath, devices[index], "hwmon", "hwmon*"))
+	for _, hwmonFolder := range hwmonFolders {
+		temps, _ := filepath.Glob(filepath.Join(hwmonFolder, "temp*_input"))
+		if len(temps) > 0 {
+			return temps[0]
 		}
 	}
 	return ""
@@ -599,7 +591,7 @@ func (d *Device) getTemperature(filePath string) (float32, error) {
 func (d *Device) getDevices() int {
 	var devices = make(map[int]*Devices)
 	var modules []RAMModule
-	baseDevice := 51
+	spd5118Index := 0
 
 	// DDR5
 	if d.RuntimeMemoryType == 5 {
@@ -748,7 +740,7 @@ func (d *Device) getDevices() int {
 					if config.GetConfig().RamTempViaHwmon {
 						if !d.getEnhancementKit(colorAddresses[i]) {
 							if d.RuntimeMemoryType == 5 {
-								hwmonTemperatureFile := d.getHwMonTemperatureFile(baseDevice, "spd5118")
+								hwmonTemperatureFile := getSpd5118TemperatureFile(d.getI2cSensor(), spd5118Index)
 								if len(hwmonTemperatureFile) > 0 {
 									device.HwmonPath = hwmonTemperatureFile
 									hwmonTemp, err := d.getTemperature(hwmonTemperatureFile)
@@ -758,7 +750,7 @@ func (d *Device) getDevices() int {
 										device.HasTemps = true
 									}
 								}
-								baseDevice += i + 1
+								spd5118Index++
 							} else {
 								device.HwmonPath = fmt.Sprintf(
 									"/sys/bus/i2c/drivers/jc42/%d-%s/hwmon",

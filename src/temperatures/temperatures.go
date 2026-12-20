@@ -11,10 +11,12 @@ import (
 	"OpenLinkHub/src/logger"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -318,7 +320,7 @@ func Init() {
 		if !value.Internal {
 			continue
 		}
-		
+
 		value.Internal = false
 
 		err := saveProfileToDisk(key, value)
@@ -399,6 +401,9 @@ func GetSupportedTemperatureSensors() interface{} {
 
 // SetMemoryTemperature will update memory temperature
 func SetMemoryTemperature(channelId int, temperature float32) {
+	mutex.Lock()
+	defer mutex.Unlock()
+
 	memoryTemperature[channelId] = MemoryTemperatures{
 		Temperature: temperature,
 	}
@@ -406,6 +411,9 @@ func SetMemoryTemperature(channelId int, temperature float32) {
 
 // GetMemoryTemperature will return memory temperature
 func GetMemoryTemperature(channelId int) float32 {
+	mutex.Lock()
+	defer mutex.Unlock()
+
 	if val, ok := memoryTemperature[channelId]; ok {
 		return val.Temperature
 	}
@@ -420,13 +428,13 @@ func AddTemperatureProfile(newTemperatureProfile *NewTemperatureProfile) bool {
 	if _, ok := temperatures.Profiles[newTemperatureProfile.Profile]; !ok {
 		pf := TemperatureProfileData{}
 		if newTemperatureProfile.Static || newTemperatureProfile.Linear {
-			pf = profileStatic
+			pf = cloneTemperatureProfile(profileStatic)
 			pf.Sensor = newTemperatureProfile.Sensor
 			if newTemperatureProfile.Sensor == 2 {
 				pf.Profiles[0].Max = 60
 			}
 			if newTemperatureProfile.Linear {
-				pf = profileLinearLiquid
+				pf = cloneTemperatureProfile(profileLinearLiquid)
 				pf.Linear = newTemperatureProfile.Linear
 			}
 			if len(newTemperatureProfile.DeviceId) > 0 {
@@ -535,6 +543,8 @@ func AddTemperatureProfile(newTemperatureProfile *NewTemperatureProfile) bool {
 			}
 		}
 
+		pf = cloneTemperatureProfile(pf)
+
 		if len(newTemperatureProfile.DeviceId) > 0 {
 			pf.Device = newTemperatureProfile.DeviceId
 		}
@@ -599,12 +609,17 @@ func UpdateTemperatureProfile(profile string, values string) int {
 		return 0
 	}
 
+	mutex.Lock()
+	defer mutex.Unlock()
+
 	// Get profile
-	profileList := GetTemperatureProfile(profile)
-	if profileList == nil {
+	profileList, ok := profiles[profile]
+	if !ok {
 		logger.Log(logger.Fields{"error": err, "caller": "UpdateTemperatureProfile()"}).Warn("Non-existing profile")
 		return 0
 	}
+
+	profileList = cloneTemperatureProfile(profileList)
 
 	// Loop thru profile values
 	for key := range profileList.Profiles {
@@ -614,17 +629,17 @@ func UpdateTemperatureProfile(profile string, values string) int {
 				payloadValue.Pump = 50
 			}
 			// Payload contains our key, update values
-			if profiles[profile].Profiles[key].Pump != payloadValue.Pump || profiles[profile].Profiles[key].Fans != payloadValue.Fans {
+			if profileList.Profiles[key].Pump != payloadValue.Pump || profileList.Profiles[key].Fans != payloadValue.Fans {
 				// Update if original is different from new
-				profiles[profile].Profiles[key].Pump = payloadValue.Pump
-				profiles[profile].Profiles[key].Fans = payloadValue.Fans
+				profileList.Profiles[key].Pump = payloadValue.Pump
+				profileList.Profiles[key].Fans = payloadValue.Fans
 				i++
 			}
 		}
 	}
 
 	// Persistent save
-	err = saveProfileToDisk(profile, profiles[profile])
+	err = saveProfileToDisk(profile, profileList)
 	if err != nil {
 		logger.Log(logger.Fields{"error": err, "caller": "UpdateTemperatureProfile()"}).Error("Unable to save profile to disk")
 		return 0
@@ -632,11 +647,22 @@ func UpdateTemperatureProfile(profile string, values string) int {
 	return i
 }
 
-// UpdateTemperatureProfileGraph will update temperature profile with given JSON string
-func UpdateTemperatureProfileGraph(profile string, value TemperatureProfileData) uint8 {
-	err := saveProfileToDisk(profile, value)
+// UpdateTemperatureProfileGraph will update temperature profile with given points
+func UpdateTemperatureProfileGraph(profile string, updateType uint8, points []Point) uint8 {
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	pf, ok := profiles[profile]
+	if !ok {
+		return 0
+	}
+
+	pf = cloneTemperatureProfile(pf)
+	pf.Points[updateType] = points
+
+	err := saveProfileToDisk(profile, pf)
 	if err != nil {
-		logger.Log(logger.Fields{"error": err, "caller": "UpdateTemperatureProfile()"}).Error("Unable to save profile to disk")
+		logger.Log(logger.Fields{"error": err, "caller": "UpdateTemperatureProfileGraph()"}).Error("Unable to save profile to disk")
 		return 0
 	}
 	return 1
@@ -658,12 +684,24 @@ func DeleteTemperatureProfile(profile string) {
 	}
 }
 
+// cloneTemperatureProfile will clone current temperature profile
+func cloneTemperatureProfile(profile TemperatureProfileData) TemperatureProfileData {
+	profile.Profiles = slices.Clone(profile.Profiles)
+	profile.Points = maps.Clone(profile.Points)
+
+	for key, points := range profile.Points {
+		profile.Points[key] = slices.Clone(points)
+	}
+	return profile
+}
+
 // GetTemperatureProfile will return structs.TemperatureProfile for given profile name
 func GetTemperatureProfile(profile string) *TemperatureProfileData {
 	mutex.Lock()
 	defer mutex.Unlock()
 
 	if value, ok := temperatures.Profiles[profile]; ok {
+		value = cloneTemperatureProfile(value)
 		return &value
 	}
 	return nil
@@ -677,8 +715,8 @@ func GetTemperatureGraph(profile string) map[int]PointData {
 	result := make(map[int]PointData, 2)
 
 	if value, ok := temperatures.Profiles[profile]; ok {
-		result[0] = PointData{Sensor: value.Sensor, Point: value.Points[0]} // 0 - Pump
-		result[1] = PointData{Sensor: value.Sensor, Point: value.Points[1]} // 1 - Fans
+		result[0] = PointData{Sensor: value.Sensor, Point: slices.Clone(value.Points[0])} // 0 - Pump
+		result[1] = PointData{Sensor: value.Sensor, Point: slices.Clone(value.Points[1])} // 1 - Fans
 	}
 	return result
 }
@@ -691,7 +729,7 @@ func GetTemperatureProfiles() map[string]TemperatureProfileData {
 	profileList := map[string]TemperatureProfileData{}
 	for key, value := range temperatures.Profiles {
 		value.SensorString = sensorList[value.Sensor]
-		profileList[key] = value
+		profileList[key] = cloneTemperatureProfile(value)
 	}
 	return profileList
 }
@@ -751,7 +789,13 @@ func LoadUserProfiles(profiles map[string]TemperatureProfileData) {
 		// Decode and create profile
 		var profile TemperatureProfileData
 		reader := json.NewDecoder(file)
-		if fe = reader.Decode(&profile); fe != nil {
+		fe = reader.Decode(&profile)
+
+		if err := file.Close(); err != nil {
+			logger.Log(logger.Fields{"error": err, "location": profileLocation}).Warn("Unable to close temperature profile")
+		}
+
+		if fe != nil {
 			logger.Log(logger.Fields{"error": fe, "location": profileLocation, "caller": "LoadUserProfiles()"}).Fatal("Unable to read temperature profile")
 		}
 
@@ -774,7 +818,13 @@ func saveProfileToDisk(profile string, values TemperatureProfileData) error {
 		return err
 	}
 
-	LoadUserProfiles(profiles)
+	// Recalculate hwmon dynamic path
+	if len(values.HwmonDevice) > 0 && len(values.TemperatureInputId) > 0 {
+		path := getHwMonDirectoryByDeviceName(values.HwmonDevice)
+		values.Device = fmt.Sprintf("%s/%s", path, values.TemperatureInputId)
+	}
+
+	profiles[profile] = values
 	return nil
 }
 

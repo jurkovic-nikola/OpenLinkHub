@@ -358,8 +358,7 @@ func ProcessUpdateTemperatureProfileGraph(r *http.Request) *Payload {
 		return &Payload{Message: language.GetValue("txtNonExistingSpeedProfile"), Code: http.StatusOK, Status: 0}
 	}
 
-	pf.Points[updateType] = req.Points
-	if temperatures.UpdateTemperatureProfileGraph(profile, *pf) == 1 {
+	if temperatures.UpdateTemperatureProfileGraph(profile, updateType, req.Points) == 1 {
 		return &Payload{Message: language.GetValue("txtSpeedProfileUpdated"), Code: http.StatusOK, Status: 1}
 	}
 	return &Payload{Message: language.GetValue("txtSpeedProfileNotUpdated"), Code: http.StatusOK, Status: 0}

@@ -121,7 +121,7 @@ var (
 	memoryTemperature = map[int]MemoryTemperatures{}
 	mutex             sync.Mutex
 	temperatures      *Temperatures
-	cpuPackages       = []string{"k10temp", "zenpower", "coretemp"}
+	cpuPackages       = []string{"k10temp", "zenpower", "coretemp", "cpu_thermal"}
 	defaultTempFile   = "temp1_input"
 	sensorList        = map[uint8]string{
 		SensorTypeCPU:                "CPU",

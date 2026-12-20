@@ -2618,7 +2618,7 @@ func (d *Device) updateDeviceSpeed() {
 							fans = 100
 						}
 
-						cp := fmt.Sprintf("%s-%d-%f", device.Profile, device.ChannelId, temp)
+						cp := fmt.Sprintf("%s-%d-%f-%d-%d", device.Profile, device.ChannelId, temp, pump, fans)
 						if ok := tmp[device.ChannelId]; ok != cp {
 							tmp[device.ChannelId] = cp
 							if device.ContainsPump {

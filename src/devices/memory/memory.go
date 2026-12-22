@@ -599,7 +599,7 @@ func (d *Device) getTemperature(filePath string) (float32, error) {
 func (d *Device) getDevices() int {
 	var devices = make(map[int]*Devices)
 	var modules []RAMModule
-	baseDevice := 51
+	baseDevice := 50
 
 	// DDR5
 	if d.RuntimeMemoryType == 5 {
@@ -748,7 +748,8 @@ func (d *Device) getDevices() int {
 					if config.GetConfig().RamTempViaHwmon {
 						if !d.getEnhancementKit(colorAddresses[i]) {
 							if d.RuntimeMemoryType == 5 {
-								hwmonTemperatureFile := d.getHwMonTemperatureFile(baseDevice, "spd5118")
+								hwmonAddress := baseDevice + i
+								hwmonTemperatureFile := d.getHwMonTemperatureFile(hwmonAddress, "spd5118")
 								if len(hwmonTemperatureFile) > 0 {
 									device.HwmonPath = hwmonTemperatureFile
 									hwmonTemp, err := d.getTemperature(hwmonTemperatureFile)
@@ -758,7 +759,6 @@ func (d *Device) getDevices() int {
 										device.HasTemps = true
 									}
 								}
-								baseDevice += i + 1
 							} else {
 								device.HwmonPath = fmt.Sprintf(
 									"/sys/bus/i2c/drivers/jc42/%d-%s/hwmon",

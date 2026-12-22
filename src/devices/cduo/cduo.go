@@ -2492,9 +2492,7 @@ func (d *Device) updateDeviceSpeed() {
 							if strings.HasPrefix(profiles.Device, i2cPrefix) {
 								temp = temperatures.GetMemoryTemperature(profiles.ChannelId)
 							} else {
-								if d.Devices[profiles.ChannelId].IsTemperatureProbe {
-									temp = d.Devices[profiles.ChannelId].Temperature
-								}
+								temp = d.getTemperatureProbeTemperature(profiles.ChannelId)
 							}
 
 							if temp == 0 {

@@ -73,6 +73,8 @@ type Device struct {
 	sleepChan      chan struct{}
 	instance       *common.Device
 	PollingRates   map[int]string
+	connectMutex   sync.Mutex
+	pendingConnect map[uint16]bool
 }
 
 type DeviceProfile struct {
@@ -138,6 +140,7 @@ func Init(vendorId, productId uint16, _, path string, callback func(device *comm
 		timerSleep:     &time.Ticker{},
 		timerKeepAlive: &time.Ticker{},
 		SharedDevices:  callback,
+		pendingConnect: make(map[uint16]bool),
 		PollingRates: map[int]string{
 			0: "Not Set",
 			1: "125 Hz / 8 msec",
@@ -1067,6 +1070,7 @@ func (d *Device) setDeviceBatteryLevelByProductId(productId, batteryLevel uint16
 
 // setDeviceStatus will set device status
 func (d *Device) setDeviceStatus(status byte, productId uint16) {
+	pairedUpdated := false
 	for _, v := range d.Devices {
 		if productId == v.ProductId {
 			if _, ok := d.PairedDevices[productId]; ok {
@@ -1090,7 +1094,11 @@ func (d *Device) setDeviceStatus(status byte, productId uint16) {
 					d.slipstream.Connected[v.ProductId] = false
 					stats.UpdateDeviceConnectionStatus(v.Serial, false)
 				case 0x02:
+					if !d.beginConnect(v.ProductId) {
+						break
+					}
 					go func() {
+						defer d.endConnect(v.ProductId)
 						time.Sleep(time.Duration(connectDelay) * time.Millisecond)
 						connect.Call(nil)
 						d.slipstream.Connected[v.ProductId] = true
@@ -1100,6 +1108,11 @@ func (d *Device) setDeviceStatus(status byte, productId uint16) {
 				}
 			}
 		} else {
+			// Update paired devices once, not once for every other device in the list
+			if pairedUpdated {
+				continue
+			}
+			pairedUpdated = true
 			for _, val := range d.DeviceList {
 				if _, ok := d.PairedDevices[val.ProductId]; ok {
 					setConnected := reflect.ValueOf(d.PairedDevices[val.ProductId]).MethodByName("SetConnected")
@@ -1125,7 +1138,11 @@ func (d *Device) setDeviceStatus(status byte, productId uint16) {
 						//
 					case 0x04:
 						if val.DeviceType == common.DeviceTypeMouse {
+							if !d.beginConnect(val.ProductId) {
+								break
+							}
 							go func() {
+								defer d.endConnect(val.ProductId)
 								time.Sleep(time.Duration(connectDelay) * time.Millisecond)
 								connect.Call(nil)
 								d.slipstream.Connected[val.ProductId] = true
@@ -1141,7 +1158,11 @@ func (d *Device) setDeviceStatus(status byte, productId uint16) {
 						}
 					case 0x08:
 						if val.DeviceType == common.DeviceTypeKeyboard {
+							if !d.beginConnect(val.ProductId) {
+								break
+							}
 							go func() {
+								defer d.endConnect(val.ProductId)
 								time.Sleep(time.Duration(connectDelay) * time.Millisecond)
 								connect.Call(nil)
 								d.slipstream.Connected[val.ProductId] = true
@@ -1156,7 +1177,11 @@ func (d *Device) setDeviceStatus(status byte, productId uint16) {
 							stats.UpdateDeviceConnectionStatus(val.Serial, false)
 						}
 					case 0x0c:
+						if !d.beginConnect(val.ProductId) {
+							break
+						}
 						go func() {
+							defer d.endConnect(val.ProductId)
 							time.Sleep(time.Duration(connectDelay) * time.Millisecond)
 							connect.Call(nil)
 							d.slipstream.Connected[val.ProductId] = true
@@ -1168,6 +1193,24 @@ func (d *Device) setDeviceStatus(status byte, productId uint16) {
 			}
 		}
 	}
+}
+
+// beginConnect will mark a delayed connect as pending, or return false when one is already pending
+func (d *Device) beginConnect(productId uint16) bool {
+	d.connectMutex.Lock()
+	defer d.connectMutex.Unlock()
+	if d.pendingConnect[productId] {
+		return false
+	}
+	d.pendingConnect[productId] = true
+	return true
+}
+
+// endConnect will clear a pending delayed connect
+func (d *Device) endConnect(productId uint16) {
+	d.connectMutex.Lock()
+	delete(d.pendingConnect, productId)
+	d.connectMutex.Unlock()
 }
 
 // monitorDevice will refresh device data

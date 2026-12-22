@@ -28,6 +28,7 @@ import (
 	"OpenLinkHub/src/devices/harpoonWU"
 	"OpenLinkHub/src/devices/harpoonrgbpro"
 	"OpenLinkHub/src/devices/headsetdongle"
+	"OpenLinkHub/src/devices/hs55dongle"
 	"OpenLinkHub/src/devices/hs80maxV2dongle"
 	"OpenLinkHub/src/devices/hs80maxdongle"
 	"OpenLinkHub/src/devices/hs80rgb"
@@ -907,6 +908,7 @@ var deviceRegisterMap = map[uint16]Product{
 	2625:  {3, 0, "VIRTUOSO", virtuosoWU.Init, nil},                        // VIRTUOSO USB Gaming Headset
 	2696:  {3, 0, "HS80 RGB USB", hs80rgb.Init, nil},                       // HS80 RGB USB Gaming Headset
 	2665:  {3, 0, "HS80 RGB WIRELESS", hs80rgbWU.Init, nil},                // HS80 RGB WIRELESS Gaming Headset
+	2703:  {3, 0, "HS55 WIRELESS", nil, hs55dongle.Init},                   // CORSAIR HS55 Wireless Gaming Receiver
 	7132:  {1, 0, "SLIPSTREAM WIRELESS", nil, slipstream.Init},             // SLIPSTREAM WIRELESS USB Receiver
 	7039:  {1, 0, "SLIPSTREAM WIRELESS", nil, slipstream.Init},             // CORSAIR DARK CORE RGB PRO SE Gaming Dongle
 	7078:  {1, 0, "SLIPSTREAM WIRELESS", nil, slipstream.Init},             // SLIPSTREAM WIRELESS USB Receiver

@@ -208,6 +208,7 @@ const (
 	ProductTypeVirtuosoW            = 310
 	ProductTypeVoidEliteW           = 311
 	ProductTypeHS80MAXV2W           = 312
+	ProductTypeHS55W                = 313
 	ProductTypeST100                = 401
 	ProductTypeMM700                = 402
 	ProductTypeLT100                = 403

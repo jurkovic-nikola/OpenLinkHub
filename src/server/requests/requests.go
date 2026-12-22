@@ -3071,6 +3071,10 @@ func ProcessManualChangeSpeed(r *http.Request) *Payload {
 		req.Value = 100
 	}
 
+	if req.Value < 20 {
+		return &Payload{Message: language.GetValue("txtInvalidSpeedValue"), Code: http.StatusOK, Status: 0}
+	}
+	
 	if len(req.DeviceId) < 1 {
 		return &Payload{Message: language.GetValue("txtNonExistingDevice"), Code: http.StatusOK, Status: 0}
 	}

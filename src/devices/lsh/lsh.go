@@ -5377,13 +5377,13 @@ func (d *Device) getDeviceFirmware() {
 		logger.Log(logger.Fields{"error": err}).Error("Unable to write to a device")
 	}
 
-	v1, v2, v3 := int(fw[4]), int(fw[5]), int(binary.LittleEndian.Uint16(fw[6:8]))
-	d.Firmware = fmt.Sprintf("%d.%d.%d", v1, v2, v3)
-	if v1 < 2 {
+	fw1, fw2, fw3 := int(fw[4]), int(fw[5]), int(binary.LittleEndian.Uint16(fw[6:8]))
+	d.Firmware = fmt.Sprintf("%d.%d.%d", fw1, fw2, fw3)
+	if fw1 < 2 {
 		// 2.3.427 firmware implemented 24 devices and 2.4.438 was released as stable firmware
 		logger.Log(logger.Fields{"serial": d.Serial, "product": d.Product, "firmware": d.Firmware}).Info("This firmware can support only 14 devices.")
 	}
-	d.FirmwareInternal = []int{v1, v2, v3}
+	d.FirmwareInternal = []int{fw1, fw2, fw3}
 }
 
 // read will read data from a device and return data as a byte array

@@ -1,3 +1,5 @@
+> [!NOTE]
+> Issues are temporarily disabled during the holiday season and will be re-enabled on January 11. Enjoy and stay safe.
 # OpenLinkHub interface for Linux
 An open-source Linux interface for iCUE LINK hubs and other Corsair AIOs and hubs.
 Manage RGB lighting, fan speeds, system metrics, as well as keyboards, mice, and headsets via a web dashboard.

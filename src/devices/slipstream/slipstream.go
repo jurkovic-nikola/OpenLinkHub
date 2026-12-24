@@ -73,6 +73,7 @@ type Device struct {
 	sleepChan      chan struct{}
 	instance       *common.Device
 	PollingRates   map[int]string
+	connecting     sync.Map
 }
 
 type DeviceProfile struct {
@@ -157,10 +158,10 @@ func Init(vendorId, productId uint16, _, path string, callback func(device *comm
 	d.setSoftwareMode()      // Switch to software mode
 	d.getDevices()           // Get devices
 	d.addDevices()           // Add devices
+	d.initAvailableDevices() // Init devices
 	d.monitorDevice()        // Monitor device
 	d.sleepMonitor()         // Sleep
 	d.backendListener()      // Control listener
-	d.initAvailableDevices() // Init devices
 	d.createDevice()         // Device register
 	logger.Log(logger.Fields{"serial": d.Serial, "product": d.Product}).Info("Device successfully initialized")
 
@@ -1065,6 +1066,38 @@ func (d *Device) setDeviceBatteryLevelByProductId(productId, batteryLevel uint16
 	}
 }
 
+// connectDevice will connect to a paired device
+func (d *Device) connectDevice(productId uint16, serial string, connect reflect.Value) {
+	if _, ok := d.connecting.LoadOrStore(productId, true); ok {
+		return
+	}
+	go func() {
+		defer d.connecting.Delete(productId)
+
+		time.Sleep(time.Duration(connectDelay) * time.Millisecond)
+		connect.Call(nil)
+		d.setConnected(productId, true)
+		d.SharedDevices(d.DeviceList[serial])
+		stats.UpdateBatteryChargeStatus(serial, 0)
+	}()
+}
+
+// setConnected will set device connection status
+func (d *Device) setConnected(productId uint16, connected bool) {
+	d.slipstream.Mutex.Lock()
+	defer d.slipstream.Mutex.Unlock()
+
+	d.slipstream.Connected[productId] = connected
+}
+
+// isConnected will return device connection status
+func (d *Device) isConnected(productId uint16) bool {
+	d.slipstream.Mutex.Lock()
+	defer d.slipstream.Mutex.Unlock()
+
+	return d.slipstream.Connected[productId]
+}
+
 // setDeviceStatus will set device status
 func (d *Device) setDeviceStatus(status byte, productId uint16) {
 	for _, v := range d.Devices {
@@ -1087,16 +1120,10 @@ func (d *Device) setDeviceStatus(status byte, productId uint16) {
 					reflectArgs := make([]reflect.Value, 1)
 					reflectArgs[0] = reflect.ValueOf(false)
 					setConnected.Call(reflectArgs)
-					d.slipstream.Connected[v.ProductId] = false
+					d.setConnected(v.ProductId, false)
 					stats.UpdateDeviceConnectionStatus(v.Serial, false)
 				case 0x02:
-					go func() {
-						time.Sleep(time.Duration(connectDelay) * time.Millisecond)
-						connect.Call(nil)
-						d.slipstream.Connected[v.ProductId] = true
-						d.SharedDevices(d.DeviceList[v.Serial])
-						stats.UpdateBatteryChargeStatus(v.Serial, 0)
-					}()
+					d.connectDevice(v.ProductId, v.Serial, connect)
 				}
 			}
 		} else {
@@ -1119,50 +1146,32 @@ func (d *Device) setDeviceStatus(status byte, productId uint16) {
 						reflectArgs := make([]reflect.Value, 1)
 						reflectArgs[0] = reflect.ValueOf(false)
 						setConnected.Call(reflectArgs)
-						d.slipstream.Connected[val.ProductId] = false
+						d.setConnected(val.ProductId, false)
 						stats.UpdateDeviceConnectionStatus(val.Serial, false)
 					case 0x02:
 						//
 					case 0x04:
 						if val.DeviceType == common.DeviceTypeMouse {
-							go func() {
-								time.Sleep(time.Duration(connectDelay) * time.Millisecond)
-								connect.Call(nil)
-								d.slipstream.Connected[val.ProductId] = true
-								d.SharedDevices(d.DeviceList[v.Serial])
-								stats.UpdateBatteryChargeStatus(val.Serial, 0)
-							}()
+							d.connectDevice(val.ProductId, val.Serial, connect)
 						} else {
 							reflectArgs := make([]reflect.Value, 1)
 							reflectArgs[0] = reflect.ValueOf(false)
 							setConnected.Call(reflectArgs)
-							d.slipstream.Connected[val.ProductId] = false
+							d.setConnected(val.ProductId, false)
 							stats.UpdateDeviceConnectionStatus(val.Serial, false)
 						}
 					case 0x08:
 						if val.DeviceType == common.DeviceTypeKeyboard {
-							go func() {
-								time.Sleep(time.Duration(connectDelay) * time.Millisecond)
-								connect.Call(nil)
-								d.slipstream.Connected[val.ProductId] = true
-								d.SharedDevices(d.DeviceList[v.Serial])
-								stats.UpdateBatteryChargeStatus(val.Serial, 0)
-							}()
+							d.connectDevice(val.ProductId, val.Serial, connect)
 						} else {
 							reflectArgs := make([]reflect.Value, 1)
 							reflectArgs[0] = reflect.ValueOf(false)
 							setConnected.Call(reflectArgs)
-							d.slipstream.Connected[val.ProductId] = false
+							d.setConnected(val.ProductId, false)
 							stats.UpdateDeviceConnectionStatus(val.Serial, false)
 						}
 					case 0x0c:
-						go func() {
-							time.Sleep(time.Duration(connectDelay) * time.Millisecond)
-							connect.Call(nil)
-							d.slipstream.Connected[val.ProductId] = true
-							d.SharedDevices(d.DeviceList[v.Serial])
-							stats.UpdateBatteryChargeStatus(val.Serial, 0)
-						}()
+						d.connectDevice(val.ProductId, val.Serial, connect)
 					}
 				}
 			}
@@ -1186,7 +1195,7 @@ func (d *Device) monitorDevice() {
 						logger.Log(logger.Fields{"error": err}).Error("Unable to read slipstream endpoint")
 					}
 					for _, value := range d.Devices {
-						if d.slipstream.Connected[value.ProductId] {
+						if d.isConnected(value.ProductId) {
 							_, e := d.transfer(value.Endpoint, cmdHeartbeat, nil, true)
 							if e != nil {
 								if d.Debug {
@@ -1248,7 +1257,7 @@ func (d *Device) sleepMonitor() {
 						return
 					}
 					for _, value := range d.Devices {
-						if d.slipstream.Connected[value.ProductId] {
+						if d.isConnected(value.ProductId) {
 							msg, err := d.transfer(value.Endpoint, cmdInactivity, nil, true)
 							if err != nil {
 								if d.Debug {
@@ -1282,7 +1291,7 @@ func (d *Device) sleepMonitor() {
 														}
 														continue
 													}
-													d.slipstream.Connected[value.ProductId] = false
+													d.setConnected(value.ProductId, false)
 													method.Call(nil)
 												}
 											}

@@ -27,7 +27,7 @@
 
             <!-- Corsair ONE -->
             <div class="row g-4 mb-4 align-items-start">
-                <div class="col-md-2">
+                <div class="col-md-6 col-lg-4 col-xl-3">
                     <div class="card system-card text-center">
                         <div class="card-header">
                             {{ .Device.Product }}
@@ -132,10 +132,12 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-10">
+                <div class="col-md-6 col-lg-8 col-lg-9">
                     <div class="row g-4 mb-4 align-items-start">
+                        <div class="col-md-12">
+                            <div class="row gy-4">
                     {{ range $device := $devices }}
-                        <div class="col-md-2">
+                        <div class="col-xs-12 col-lg-6">
                             <div class="card system-card text-center">
                                 <div class="card-header">
                                     {{ $device.Name }}
@@ -203,8 +205,12 @@
                             </div>
                         </div>
                     {{ end }}
+                            </div>
+                        </div>
+                    <div class="col-md-12">
+                        <div class="row gy-4">
                     {{ range $device := $rgbDevices }}
-                    <div class="col-md-2">
+                    <div class="col-xs-12 col-lg-6">
                         <div class="card system-card text-center">
                             <div class="card-header">
                                 {{ $device.Name }}
@@ -253,6 +259,8 @@
                         </div>
                     </div>
                     {{ end }}
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

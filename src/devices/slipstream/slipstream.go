@@ -825,10 +825,49 @@ func (d *Device) getDevices() {
 		}
 	}
 
+	if len(devices) == 0 {
+		// Some receiver firmware (e.g. 1b1c:2b00 fw 7.6.59) returns an empty pairing
+		// table on endpoint 0x24 while the paired device still answers on its endpoint.
+		devices = d.probeDevices()
+	}
+
 	if len(devices) == 1 {
 		d.SingleDevice = true
 	}
 	d.Devices = devices
+}
+
+// probeDevices queries endpoints 0x09-0x0c directly for vendor and product id
+// when the receiver reports no paired devices.
+func (d *Device) probeDevices() map[int]*Devices {
+	var devices = make(map[int]*Devices)
+	var base byte = 0x08
+	for deviceType := byte(1); deviceType <= 4; deviceType++ {
+		endpoint := base + deviceType
+		pid, err := d.transfer(endpoint, []byte{0x02, 0x12}, nil, true)
+		if err != nil || pid[2] != 0x00 {
+			continue
+		}
+		vid, err := d.transfer(endpoint, []byte{0x02, 0x11}, nil, true)
+		if err != nil || vid[2] != 0x00 {
+			continue
+		}
+		productId := binary.LittleEndian.Uint16(pid[3:5])
+		vendorId := binary.LittleEndian.Uint16(vid[3:5])
+		if productId == 0 || vendorId == 0 {
+			continue
+		}
+		device := &Devices{
+			Type:      deviceType,
+			Endpoint:  endpoint,
+			Serial:    fmt.Sprintf("%s%04X", d.Serial, productId), // no dash: profile files use SERIAL-Name.json
+			VendorId:  vendorId,
+			ProductId: productId,
+		}
+		logger.Log(logger.Fields{"serial": d.Serial, "device": device}).Info("Paired device found by endpoint probe")
+		devices[len(devices)] = device
+	}
+	return devices
 }
 
 // loadDeviceProfiles will load custom user profiles

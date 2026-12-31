@@ -1502,6 +1502,13 @@ func (d *Device) backendListener() {
 				if data[1] == 0x01 && data[2] == 0x36 {
 					value := data[4]
 					productId := uint16(data[11])<<8 | uint16(data[10])
+					if productId == 0 && len(d.Devices) == 1 {
+						// Some receiver firmware (e.g. 1b1c:2b00 fw 7.6.59) sends status reports
+						// without a product id; with a single paired device it can only be that one.
+						for _, v := range d.Devices {
+							productId = v.ProductId
+						}
+					}
 					d.setDeviceStatus(value, productId)
 				} else {
 					if data[1] == 0x02 || data[1] == 0x09 || data[1] == 0x05 {

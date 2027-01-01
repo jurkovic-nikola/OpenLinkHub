@@ -837,6 +837,18 @@ func (d *Device) getDevices() {
 	d.Devices = devices
 }
 
+// discoverLateDevices probes for paired devices after startup and registers them
+func (d *Device) discoverLateDevices() {
+	devices := d.probeDevices()
+	if len(devices) == 0 {
+		return
+	}
+	d.Devices = devices
+	d.SingleDevice = len(devices) == 1
+	d.addDevices()
+	logger.Log(logger.Fields{"serial": d.Serial, "amount": len(devices)}).Info("Paired devices discovered after startup")
+}
+
 // probeDevices queries endpoints 0x09-0x0c directly for vendor and product id
 // when the receiver reports no paired devices.
 func (d *Device) probeDevices() map[int]*Devices {
@@ -1502,6 +1514,11 @@ func (d *Device) backendListener() {
 				if data[1] == 0x01 && data[2] == 0x36 {
 					value := data[4]
 					productId := uint16(data[11])<<8 | uint16(data[10])
+					if productId == 0 && len(d.Devices) == 0 && value != 0x00 {
+						// Nothing was paired at startup (device asleep or not yet linked):
+						// probe again now that the receiver reports a device coming online.
+						d.discoverLateDevices()
+					}
 					if productId == 0 && len(d.Devices) == 1 {
 						// Some receiver firmware (e.g. 1b1c:2b00 fw 7.6.59) sends status reports
 						// without a product id; with a single paired device it can only be that one.
